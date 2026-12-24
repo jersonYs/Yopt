@@ -1,0 +1,15 @@
+# demo of the new commands
+print "Factory model by Yerson"
+set p = chairs, tables
+scalar lumber = 45
+param gain[p] = 5, 8
+param wood[p] = 5, 9
+var q[p] integer
+maximize: sum(gain[p] * q[p] for p)
+st wood_limit: sum(wood[p] * q[p] for p) <= lumber
+st hours: sum(q[p] for p) <= 6
+display p
+display gain
+solve
+display q
+export "factory.lp"

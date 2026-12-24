@@ -1,0 +1,6 @@
+yoptc
+*.o
+*.lp
+*.svg
+publicar.bat
+publicar.sh

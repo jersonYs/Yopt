@@ -1,0 +1,22 @@
+set i = seattle, sandiego
+set j = newyork, chicago, topeka
+
+param a[i] = 350, 600
+param b[j] = 325, 300, 275
+
+table c[i, j]:
+              newyork  chicago  topeka
+    seattle       225      153     162
+    sandiego      225      162     126
+end
+
+var x[i, j] >= 0
+
+minimize: sum(c[i, j] * x[i, j] for i, j)
+
+st supply[i]: sum(x[i, j] for j) <= a[i]
+st demand[j]: sum(x[i, j] for i) >= b[j]
+
+solve
+show x
+

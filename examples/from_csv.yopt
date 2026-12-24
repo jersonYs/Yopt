@@ -1,0 +1,11 @@
+set i from "plants.csv"
+set j from "markets.csv"
+param a[i] from "plants.csv"
+param b[j] from "markets.csv"
+param c[i, j] from "costs.csv"
+var x[i, j] >= 0
+minimize: sum(c[i, j] * x[i, j] for i, j)
+st supply[i]: sum(x[i, j] for j) <= a[i]
+st demand[j]: sum(x[i, j] for i) >= b[j]
+solve
+show x

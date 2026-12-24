@@ -1,0 +1,21 @@
+# Bakery: how many cakes and pies to bake each day
+print "Yerson's Bakery"
+
+set p = cakes, pies
+param profit[p] = 7, 5
+param flour[p]  = 4, 3
+param oven[p]   = 3, 1
+scalar max_flour = 26
+scalar max_oven = 15
+
+var q[p] integer
+
+maximize: sum(profit[p] * q[p] for p)
+
+st flour_limit: sum(flour[p] * q[p] for p) <= max_flour
+st oven_limit:  sum(oven[p] * q[p] for p) <= max_oven
+
+solve
+display q
+sensitivity
+tree "bakery.svg"

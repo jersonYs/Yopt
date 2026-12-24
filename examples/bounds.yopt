@@ -1,0 +1,9 @@
+# free and bounded variables
+var x free
+var y >= -5 <= 10
+minimize: x + 2 * y
+st a: x + y >= -2
+st b: x - y >= -4
+solve
+show x
+show y

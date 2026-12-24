@@ -1,0 +1,29 @@
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev gcc-mingw-w64-x86-64 libz-mingw-w64-dev nsis
+      - run: make && make test
+      - name: Windows installer
+        run: |
+          mkdir -p /tmp/out
+          x86_64-w64-mingw32-gcc -O2 -static -std=c99 -D_DEFAULT_SOURCE src/yoptc.c src/data.c third_party/sqlite3.c -o /tmp/out/yoptc.exe -lz -lm
+          cd installer && makensis windows.nsi
+      - name: Linux package
+        run: |
+          install -Dm755 yoptc /tmp/deb/usr/bin/yoptc
+          install -Dm644 LICENSE /tmp/deb/usr/share/doc/yopt/copyright
+          mkdir -p /tmp/deb/DEBIAN
+          printf 'Package: yopt\nVersion: %s\nArchitecture: amd64\nMaintainer: Yerson <noreply@yerson.site>\nDepends: libc6, zlib1g\nDescription: Yopt algebraic modeling language\n' "${GITHUB_REF_NAME#v}" > /tmp/deb/DEBIAN/control
+          dpkg-deb --root-owner-group --build /tmp/deb /tmp/out/yopt-linux-amd64.deb
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" /tmp/out/yopt-setup-windows.exe /tmp/out/yopt-linux-amd64.deb --generate-notes

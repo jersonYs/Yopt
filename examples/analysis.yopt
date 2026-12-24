@@ -1,0 +1,11 @@
+set p = chairs, tables
+param gain[p] = 5, 8
+param wood[p] = 5, 9
+var q[p] integer
+maximize: sum(gain[p] * q[p] for p)
+st lumber: sum(wood[p] * q[p] for p) <= 45
+st hours: sum(q[p] for p) <= 6
+solve
+show q
+sensitivity
+tree "tree.svg"

@@ -1,0 +1,9 @@
+set i = 1, 2, 3
+param v[i] = 10, 13, 7
+param w[i] = 5, 7, 4
+var x[i] binary
+maximize: sum(v[i] * x[i] for i)
+st cap: sum(w[i] * x[i] for i) <= 10
+solve
+show x
+tree "binary.svg"

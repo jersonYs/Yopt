@@ -1,0 +1,9 @@
+# knapsack
+set k = a, b, c
+param v[k] = 6, 5, 4
+param w[k] = 5, 4, 3
+var y[k] binary
+maximize: sum(v[k] * y[k] for k)
+st cap: sum(w[k] * y[k] for k) <= 8
+solve
+show y
