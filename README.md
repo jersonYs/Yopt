@@ -1,58 +1,176 @@
 # Yopt
 
-A small, open source algebraic modeling language with its own compiler written in C, created by Yerson.
-**Status: alpha (0.11).**
+An algebraic modeling language for **linear and mixed-integer (MIP) optimization**, with its own compiler and solver written in C. Created by Yerson.
 
-## Build and run
+**Version 0.11 (alpha).** [Downloads](https://github.com/jersonYs/Yopt/releases/latest)
+
+Write a problem almost as you would in math. Yopt solves it, explains its sensitivity and draws the branch and bound tree.
+
+## Contents
+1. [Installation](#installation)
+2. [Your first model](#your-first-model)
+3. [Usage](#usage)
+4. [The language](#the-language)
+5. [Data from CSV, Excel and SQLite](#data-from-csv-excel-and-sqlite)
+6. [Analysis and graphics](#analysis-and-graphics)
+7. [Troubleshooting](#troubleshooting)
+8. [Limits](#limits)
+
+## Installation
+
+### Windows (64-bit)
+1. Download [yopt-setup-windows.exe](https://github.com/jersonYs/Yopt/releases/latest/download/yopt-setup-windows.exe) and open it.
+2. If SmartScreen appears (the installer is not signed), choose **More info → Run anyway**.
+3. Accept the license and install.
+4. Open a **new** terminal and run `yoptc --version`.
+
+The examples are installed in `%LOCALAPPDATA%\Programs\Yopt\examples`.
+
+### Ubuntu and Debian (64-bit)
+Download [yopt-linux-amd64.deb](https://github.com/jersonYs/Yopt/releases/latest/download/yopt-linux-amd64.deb) and, in that folder, run:
+
+    sudo apt install ./yopt-linux-amd64.deb
+
+### Fedora (from source)
+
+    sudo dnf install git gcc make zlib-devel
+    git clone https://github.com/jersonYs/Yopt.git
+    cd Yopt
     make
     make test
-    ./yoptc examples/transport.yopt           # solve
-    ./yoptc examples/transport.yopt out.lp    # export for HiGHS or another solver
+    sudo install -m 755 yoptc /usr/local/bin/
 
-## Language
-| Statement | Example |
+On other distributions, install `git`, `gcc`, `make` and the zlib development files, then continue from `git clone`.
+
+### Uninstall
+- Windows: **Settings → Apps**, or run `uninstall.exe` in the installation folder.
+- Ubuntu/Debian: `sudo apt remove yopt`
+- Built from source: `sudo rm /usr/local/bin/yoptc`
+
+## Your first model
+A workshop wants to know how much furniture to make for the highest profit. Save this as `workshop.yopt`:
+
+```
+# Furniture workshop
+set p = tables, chairs, shelves
+param profit[p] = 70, 40, 55
+param wood[p] = 9, 4, 7
+param hours[p] = 5, 4, 3
+var x[p] integer
+maximize: sum(profit[p] * x[p] for p)
+st boards: sum(wood[p] * x[p] for p) <= 100
+st labor: sum(hours[p] * x[p] for p) <= 67
+solve
+show x
+tree "workshop_tree.svg"
+```
+
+Run it:
+
+    yoptc workshop.yopt
+
+Output:
+
+```
+Optimal objective: 855
+  x_tables = 1
+  x_chairs = 10
+  x_shelves = 7
+branch and bound tree (33 nodes) saved to workshop_tree.svg
+```
+
+Open `workshop_tree.svg` in a web browser.
+
+## Usage
+
+| Command | What it does |
+|---|---|
+| `yoptc model.yopt` | Runs the model |
+| `yoptc model.yopt out.lp` | Exports to LP format (for HiGHS or another solver) without solving |
+| `yoptc --help` | Shows help |
+| `yoptc --version` | Shows the version |
+
+## The language
+One statement per line. `#` starts a comment.
+
+| Purpose | Example |
 |---|---|
 | Set | `set i = seattle, sandiego` |
 | Parameter | `param a[i] = 350, 600` |
-| 2D table | `table c[i, j]:` ... `end` |
-| Variable | `var x[i, j] >= 0`, `var y[k] integer`, `var z binary` |
-| Objective | `minimize: sum(c[i, j] * x[i, j] for i, j)` |
-| Constraint | `st supply[i]: sum(x[i, j] for j) <= a[i]` |
-| Run | `solve`, `show x` |
 | Constant | `scalar lumber = 45` |
-| Output | `display x`, `print "text"`, `export "m.lp"` |
-| Analysis | `sensitivity`, `tree "tree.svg"` (after `solve`) |
-| Bounds | `var x free`, `var y >= -5 <= 10` |
-| Graphical method | `graph "g.svg"` (two variables, after `solve`) |
-| Explained in Spanish | `sensibilidad` |
-| Help | `yoptc --help`, `yoptc --version` |
+| Continuous variable (≥ 0) | `var x[i, j] >= 0` |
+| Integer variable | `var y[k] integer` |
+| Binary variable | `var z binary` |
+| Free or bounded variable | `var x free`, `var y >= -5 <= 10` |
+| Objective | `minimize: ...` or `maximize: ...` |
+| Constraint (`<=`, `>=`, `==`) | `st supply[i]: sum(x[i, j] for j) <= a[i]` |
+| Solve | `solve` |
+| Show nonzero variables | `show x` |
+| Show sets, data or variables | `display a` |
+| Print text | `print "Result"` |
+| Export | `export "model.lp"` |
 
-One statement per line. `#` starts a comment.
+In `sum(... for i, j)`, indices have the same names as their sets.
 
-## Current limits
-- Linear and mixed-integer models only; variables are nonnegative unless declared `free` or with bounds.
-- The built-in solver (dense simplex and basic branch and bound) is meant for small models.
-- No conditions, loops or nonlinear functions yet.
+Two-dimensional tables are written like this:
 
-## Roadmap
-HiGHS integration, filters, CSV input, nonlinear models (Ipopt).
-
-## License
-MIT
+```
+table c[i, j]:
+              newyork  chicago  topeka
+    seattle       225      153     162
+    sandiego      225      162     126
+end
+```
 
 ## Data from CSV, Excel and SQLite
+
     set i from "data.csv"
     param a[i] from "data.xlsx:plants"
     param c[i, j] from "data.db" query "select i, j, c from costs"
 
-The first row (or the query) gives column names. Parameters use one column per index, then the value
-(the column named like the parameter, otherwise the next one). Paths are relative to the model file.
+The first row (or the query) gives the column names. A parameter uses one column per index, followed by the value. Paths are relative to the model file.
 
-Third party: SQLite (public domain) and zlib.
+For Excel and CSV you can also give exact cells:
 
-### Exact cell positions (Excel and CSV)
-    set i from "f.xlsx" range "Sheet!A4:A5"            # elements
-    param a[i] from "f.xlsx" range "Sheet!A4:B5"       # key columns, then value
-    param b[j] from "f.xlsx" values "Sheet!B9:D9"      # numbers only, in set order
-    param c[i, j] from "f.xlsx" table "Sheet!A12:D14"  # row keys left, column keys on top
-    scalar m from "f.xlsx" values "Sheet!B16"
+| Statement | Reads |
+|---|---|
+| `set i from "f.xlsx" range "Sheet!A4:A5"` | Set elements |
+| `param a[i] from "f.xlsx" range "Sheet!A4:B5"` | Key columns and value |
+| `param b[j] from "f.xlsx" values "Sheet!B9:D9"` | Numbers only, in set order |
+| `param c[i, j] from "f.xlsx" table "Sheet!A12:D14"` | Matrix with headers |
+| `scalar m from "f.xlsx" values "Sheet!B16"` | A single cell |
+
+## Analysis and graphics
+All of these go **after `solve`**.
+
+| Statement | Result |
+|---|---|
+| `sensitivity` | Sensitivity analysis in English |
+| `sensibilidad` | Sensitivity analysis explained in Spanish |
+| `tree "tree.svg"` | Branch and bound tree (up to 500 nodes) |
+| `graph "graph.svg"` | Graphical method (two-variable models) |
+
+## Examples
+The `examples/` folder covers transportation, knapsack, production, analysis, the graphical method and data loading.
+
+    yoptc examples/transport.yopt
+    yoptc examples/graph.yopt
+
+## Troubleshooting
+| Message or symptom | Solution |
+|---|---|
+| `yoptc` is not recognized | Open a new terminal. If you built without installing, use `./yoptc` |
+| `zlib.h: No such file or directory` | Install `zlib-devel` (Fedora) or `zlib1g-dev` (Ubuntu) |
+| `'i' is not a set` | The `sum` index must be named after its set |
+| `use 'tree' after 'solve'` | Put `tree` or `graph` below `solve` |
+| `the model is infeasible` | The constraints contradict each other |
+
+## Limits
+- Linear and mixed-integer models only.
+- The built-in solver (dense simplex and basic branch and bound) is meant for small models.
+- No conditions, loops or nonlinear functions yet.
+
+Future ideas: HiGHS integration, filters and nonlinear models.
+
+## License
+[MIT](LICENSE) © 2026 Yerson. Uses SQLite (public domain) and zlib.
