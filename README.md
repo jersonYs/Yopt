@@ -13,8 +13,9 @@ Write a problem almost as you would in math. Yopt solves it, explains its sensit
 4. [The language](#the-language)
 5. [Data from CSV, Excel and SQLite](#data-from-csv-excel-and-sqlite)
 6. [Analysis and graphics](#analysis-and-graphics)
-7. [Troubleshooting](#troubleshooting)
-8. [Limits](#limits)
+7. [HiGHS solver (optional)](#highs-solver-optional)
+8. [Troubleshooting](#troubleshooting)
+9. [Limits](#limits)
 
 ## Installation
 
@@ -156,6 +157,20 @@ The `examples/` folder covers transportation, knapsack, production, analysis, th
     yoptc examples/transport.yopt
     yoptc examples/graph.yopt
 
+## HiGHS solver (optional)
+Yopt has its own solver. For harder models you can build it with [HiGHS](https://highs.dev). On Fedora:
+
+    sudo dnf install coin-or-HiGHS-devel pkgconf-pkg-config
+    make clean
+    make HIGHS=1
+    make HIGHS=1 test
+    sudo install -m 755 yoptc /usr/local/bin/
+
+`yoptc --version` then shows `(HiGHS)`.
+
+- If the model uses `tree`, Yopt solves it with its own branch and bound so it can draw the tree.
+- The prebuilt Windows and `.deb` downloads do not include HiGHS.
+
 ## Troubleshooting
 | Message or symptom | Solution |
 |---|---|
@@ -167,10 +182,10 @@ The `examples/` folder covers transportation, knapsack, production, analysis, th
 
 ## Limits
 - Linear and mixed-integer models only.
-- The built-in solver (dense simplex and basic branch and bound) is meant for small models.
+- The built-in solver (dense simplex and basic branch and bound) is meant for small models. Use the HiGHS build for harder ones.
 - No conditions, loops or nonlinear functions yet.
 
-Future ideas: HiGHS integration, filters and nonlinear models.
+Future ideas: HiGHS in the prebuilt downloads, filters and nonlinear models.
 
 ## License
-[MIT](LICENSE) © 2026 Yerson. Uses SQLite (public domain) and zlib.
+[MIT](LICENSE) © 2026 Yerson. Uses SQLite (public domain), zlib and, optionally, HiGHS (MIT).
