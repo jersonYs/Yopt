@@ -435,6 +435,41 @@ static void branch(Row *o, int parent, const char *label) {
     free(x);
 }
 
+#ifdef USE_HIGHS
+/* ---------- external solver: HiGHS (MIT), used unless the B&B tree is requested ---------- */
+#include <interfaces/highs_c_api.h>
+static void highs_solve(Row *o) {
+    HighsInt nnz = 0; for (int i = 0; i < nrow; i++) nnz += row[i].n;
+    double *cost = mem(nvar * sizeof *cost), *lo = mem(nvar * sizeof *lo), *up = mem(nvar * sizeof *up);
+    double *rlo = mem(nrow * sizeof *rlo), *rup = mem(nrow * sizeof *rup), *val = mem(nnz * sizeof *val);
+    HighsInt *start = mem((nrow + 1) * sizeof *start), *index = mem(nnz * sizeof *index), *type = mem(nvar * sizeof *type);
+    void *h = Highs_create(); if (!h) die("cannot start HiGHS");
+    Highs_setBoolOptionValue(h, "output_flag", 0);
+    Highs_setDoubleOptionValue(h, "mip_rel_gap", 0.0);
+    double inf = Highs_getInfinity(h);
+    for (int c = 0; c < nvar; c++) { lo[c] = neg[c] >= 0 ? -inf : 0; up[c] = inf; type[c] = isint[c] ? 1 : 0; }
+    for (int k = 0; k < o->n; k++) cost[o->col[k]] = o->v[k];
+    for (int i = 0, z = 0; i < nrow; i++) {
+        start[i] = z;
+        for (int k = 0; k < row[i].n; k++, z++) { index[z] = row[i].col[k]; val[z] = row[i].v[k]; }
+        rlo[i] = row[i].rel < 0 ? -inf : row[i].rhs;
+        rup[i] = row[i].rel > 0 ? inf : row[i].rhs;
+    }
+    if (Highs_passMip(h, nvar, nrow, nnz, 2 /* row-wise */, sense > 0 ? 1 : -1, -o->rhs,
+                      cost, lo, up, rlo, rup, start, index, val, type) == -1) die("HiGHS rejected the model");
+    Highs_run(h);
+    HighsInt status = Highs_getModelStatus(h);
+    if (status == 8) stop("the model is infeasible: no point satisfies all the constraints");
+    if (status == 9 || status == 10) stop("the model is unbounded or infeasible");
+    if (status != 7) stop("HiGHS could not solve the model to optimality");
+    Highs_getSolution(h, bestx, NULL, NULL, NULL);
+    for (int c = 0; c < nvar; c++) { if (isint[c]) bestx[c] = round(bestx[c]); if (fabs(bestx[c]) < 1e-9) bestx[c] = 0; }
+    best = Highs_getObjectiveValue(h); found = 1;
+    Highs_destroy(h);
+    free(cost); free(lo); free(up); free(rlo); free(rup); free(val); free(start); free(index); free(type);
+}
+#endif
+
 /* ---------- branch and bound tree as SVG (tidy layout, textbook style) ---------- */
 typedef struct { int n; double *l, *r; } Shape;       /* left and right outline by depth */
 static int (*kid)[2]; static double *rel;
@@ -578,7 +613,11 @@ static void sensitivity(Row *o, int es) {
     free(x); free(c);
 }
 
+#ifdef USE_HIGHS
+#define BANNER "Yopt compiler 0.11 (HiGHS) - created by Yerson"
+#else
 #define BANNER "Yopt compiler 0.11 - created by Yerson"
+#endif
 static const char *HELP =
     "usage: yoptc model.yopt [out.lp]\n       yoptc --version | --help\n\n"
     "statements: set, scalar, param, table, var, minimize, maximize, st,\n"
@@ -765,7 +804,12 @@ int main(int argc, char **argv) {
     for (int a = 0; a < nact; a++) {
         Act *c = &act[a];
         if (c->kind == 0) {
-            found = 0; nodes = 0; nbb = 0; branch(&o, -1, "");
+            found = 0; nodes = 0; nbb = 0;
+#ifdef USE_HIGHS
+            int want_tree = 0; for (int k = 0; k < nact; k++) if (act[k].kind == 6) want_tree = 1;
+            if (!want_tree) highs_solve(&o); else
+#endif
+            branch(&o, -1, "");
             if (!found) stop("the model is infeasible: no point satisfies all the constraints");
             printf("Optimal objective: %.10g\n", best);
         } else if (c->kind == 1) {
